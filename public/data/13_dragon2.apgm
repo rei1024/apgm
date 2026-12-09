@@ -73,7 +73,7 @@ while_nz (tdec_u(NUMBER!())) {
             /* L */
             set_b(NEXT!());
             inc_b(NEXT!());
-        } else if_z(check!()) {
+        } else if_z (check!()) {
             set_b (CURR!());
             /* R */
             set_b(NEXT!());

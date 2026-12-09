@@ -36,7 +36,7 @@ if_z (tdec_u(2)) {
 if_z (tdec_u(3)) {
     /* if tdec_u(3) returns Z */
     output("5");
-} else if_z(tdec_u(4)) {
+} else if_z (tdec_u(4)) {
     /* if tdec_u(3) returns NZ and tdec_u(3) returns Z */
     output("6");
 }
