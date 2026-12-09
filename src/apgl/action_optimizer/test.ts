@@ -119,8 +119,38 @@ test("optimize four inc", () => {
     ]);
 
     const after = new SeqAPGLExpr([
-        new ActionAPGLExpr(["INC U1", "INC U2", "NOP"]),
-        new ActionAPGLExpr(["INC U2", "INC U3", "NOP"]),
+        new ActionAPGLExpr(["INC U1", "INC U2", "INC U3", "NOP"]),
+        new ActionAPGLExpr(["INC U2", "NOP"]),
+    ]);
+    assertEquals(optimize(before), after);
+});
+
+test("optimize independent BReg push1 interleaving", () => {
+    // [INC B1, SET B1, INC B2, SET B2] packs into 2 steps instead of 3.
+    const before = new SeqAPGLExpr([
+        new ActionAPGLExpr(["INC B1", "NOP"]),
+        new ActionAPGLExpr(["SET B1", "NOP"]),
+        new ActionAPGLExpr(["INC B2", "NOP"]),
+        new ActionAPGLExpr(["SET B2", "NOP"]),
+    ]);
+
+    const after = new SeqAPGLExpr([
+        new ActionAPGLExpr(["INC B1", "INC B2", "NOP"]),
+        new ActionAPGLExpr(["SET B1", "SET B2", "NOP"]),
+    ]);
+    assertEquals(optimize(before), after);
+});
+
+test("optimize preserves final returning action in last slot", () => {
+    const before = new SeqAPGLExpr([
+        new ActionAPGLExpr(["INC U0", "NOP"]),
+        new ActionAPGLExpr(["INC U0", "NOP"]),
+        new ActionAPGLExpr(["TDEC U1"]),
+    ]);
+
+    const after = new SeqAPGLExpr([
+        new ActionAPGLExpr(["INC U0", "NOP"]),
+        new ActionAPGLExpr(["INC U0", "TDEC U1"]),
     ]);
     assertEquals(optimize(before), after);
 });
@@ -292,4 +322,76 @@ test("mergeActionAPGLExpr 3", () => {
         ),
         undefined,
     );
+});
+
+test("optimize B2D parallel axes and SET B2D barrier", () => {
+    // INC B2DX and INC B2DY can run together, but SET B2D blocks INC B2DY after it.
+    const before = new SeqAPGLExpr([
+        new ActionAPGLExpr(["INC B2DX", "NOP"]),
+        new ActionAPGLExpr(["INC B2DY", "NOP"]),
+        new ActionAPGLExpr(["SET B2D", "NOP"]),
+        new ActionAPGLExpr(["INC B2DY", "NOP"]),
+    ]);
+
+    const after = new SeqAPGLExpr([
+        new ActionAPGLExpr(["INC B2DX", "INC B2DY", "NOP"]),
+        new ActionAPGLExpr(["SET B2D", "NOP"]),
+        new ActionAPGLExpr(["INC B2DY", "NOP"]),
+    ]);
+    assertEquals(optimize(before), after);
+});
+
+test("optimize preserves OUTPUT order while packing independent registers", () => {
+    const before = new SeqAPGLExpr([
+        new ActionAPGLExpr(["OUTPUT 1", "NOP"]),
+        new ActionAPGLExpr(["INC U0", "NOP"]),
+        new ActionAPGLExpr(["OUTPUT 2", "NOP"]),
+        new ActionAPGLExpr(["INC U1", "NOP"]),
+    ]);
+
+    const after = new SeqAPGLExpr([
+        new ActionAPGLExpr(["OUTPUT 1", "INC U0", "INC U1", "NOP"]),
+        new ActionAPGLExpr(["OUTPUT 2", "NOP"]),
+    ]);
+    assertEquals(optimize(before), after);
+});
+
+test("optimize keeps ADD actions ordered on same component", () => {
+    const before = new SeqAPGLExpr([
+        new ActionAPGLExpr(["ADD A1", "NOP"]),
+        new ActionAPGLExpr(["ADD B0"]),
+        new ActionAPGLExpr(["INC U0", "NOP"]),
+    ]);
+
+    const after = new SeqAPGLExpr([
+        new ActionAPGLExpr(["ADD A1", "INC U0", "NOP"]),
+        new ActionAPGLExpr(["ADD B0"]),
+    ]);
+    assertEquals(optimize(before), after);
+});
+
+test("optimize keeps HALT_OUT as a scheduling barrier", () => {
+    const before = new SeqAPGLExpr([
+        new ActionAPGLExpr(["INC U0", "NOP"]),
+        new ActionAPGLExpr(["HALT_OUT"]),
+        new ActionAPGLExpr(["INC U1", "NOP"]),
+    ]);
+    assertEquals(optimize(before), before);
+});
+
+test("optimize multiple returning actions preserves order and final return slot", () => {
+    const before = new SeqAPGLExpr([
+        new ActionAPGLExpr(["TDEC U0"]),
+        new ActionAPGLExpr(["INC U0", "NOP"]),
+        new ActionAPGLExpr(["TDEC U1"]),
+        new ActionAPGLExpr(["INC U2", "NOP"]),
+        new ActionAPGLExpr(["TDEC U2"]),
+    ]);
+
+    const after = new SeqAPGLExpr([
+        new ActionAPGLExpr(["TDEC U0", "INC U2"]),
+        new ActionAPGLExpr(["INC U0", "TDEC U1"]),
+        new ActionAPGLExpr(["TDEC U2"]),
+    ]);
+    assertEquals(optimize(before), after);
 });

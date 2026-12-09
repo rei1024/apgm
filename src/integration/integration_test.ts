@@ -305,3 +305,93 @@ test("integration 16", () => {
     const output = runAPGM(pi);
     assertEquals(output, "3.14");
 });
+
+test("integration action scheduling: interleaved BReg pushes match unoptimized and use fewer steps", () => {
+    const src = `
+    inc_b(0);
+    set_b(0);
+    inc_b(1);
+    set_b(1);
+    inc_b(0);
+    inc_b(1);
+    set_b(1);
+
+    if_z (read_b(0)) { output("0"); } else { output("1"); }
+    tdec_b(0);
+    if_z (read_b(0)) { output("0"); } else { output("1"); }
+    if_z (read_b(1)) { output("0"); } else { output("1"); }
+    tdec_b(1);
+    if_z (read_b(1)) { output("0"); } else { output("1"); }
+    `;
+    const optMachine = runAPGsembly(integration(src).join("\n"));
+    const noOptMachine = runAPGsembly(
+        integration(src, { noOptimize: true }).join("\n"),
+    );
+
+    assertEquals(optMachine.actionExecutor.output.getString(), "0111");
+    assertEquals(noOptMachine.actionExecutor.output.getString(), "0111");
+    assertEquals(optMachine.stepCount < noOptMachine.stepCount, true);
+});
+
+test("integration action scheduling: B2D SET acts as barrier between axis moves", () => {
+    const src = `
+    inc_b2dx();
+    inc_b2dy();
+    set_b2d();
+    inc_b2dy();
+    if_z (read_b2d()) { output("0"); } else { output("1"); }
+    tdec_b2dy();
+    if_z (read_b2d()) { output("0"); } else { output("1"); }
+    `;
+    const optOut = runAPGM(src);
+    const noOptOut = runAPGsembly(
+        integration(src, { noOptimize: true }).join("\n"),
+    ).actionExecutor.output.getString();
+
+    assertEquals(optOut, "01");
+    assertEquals(noOptOut, "01");
+});
+
+test("integration action scheduling: preserves final return value in if condition", () => {
+    const src = `
+    #REGISTERS { "U1": 1 }
+    if_nz ({
+        inc_u(0);
+        inc_u(0);
+        tdec_u(1);
+    }) {
+        output("1");
+    } else {
+        output("0");
+    }
+    while_nz (tdec_u(0)) {
+        output("2");
+    }
+    `;
+    const optOut = runAPGM(src);
+    const noOptOut = runAPGsembly(
+        integration(src, { noOptimize: true }).join("\n"),
+    ).actionExecutor.output.getString();
+
+    assertEquals(optOut, "122");
+    assertEquals(noOptOut, "122");
+});
+
+test("integration action scheduling: preserves OUTPUT order with independent register ops", () => {
+    const src = `
+    output("1");
+    inc_u(0);
+    output("2");
+    inc_u(1);
+    output("3");
+    if_nz (tdec_u(0)) { output("4"); }
+    if_nz (tdec_u(1)) { output("5"); }
+    `;
+    const optOut = runAPGM(src);
+    const noOptOut = runAPGsembly(
+        integration(src, { noOptimize: true }).join("\n"),
+    ).actionExecutor.output.getString();
+
+    assertEquals(optOut, "12345");
+    assertEquals(noOptOut, "12345");
+});
