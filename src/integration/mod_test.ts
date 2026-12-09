@@ -131,7 +131,6 @@ test("integration optimize loop", () => {
         ...comment,
         "INITIAL; ZZ; STATE_1; NOP",
         "STATE_1;  *; STATE_1; INC U1, INC U2, NOP",
-        "STATE_END;  *; STATE_END; HALT",
     ]);
 });
 

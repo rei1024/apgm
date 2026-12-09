@@ -20,6 +20,13 @@ export function mergeActionAPGLExpr(
     return mergedActions === undefined ? undefined : fromActions(mergedActions);
 }
 
+export function mergeActions(
+    as: readonly Action[],
+    bs: readonly Action[],
+): Action[] | undefined {
+    return merge(as, bs);
+}
+
 const NOP_CACHE = new NopAction();
 
 function merge(

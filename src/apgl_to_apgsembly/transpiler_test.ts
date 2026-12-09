@@ -212,7 +212,6 @@ test("transpileAPGL empty loop", () => {
     assertEquals(transpileAPGL(expr), [
         "INITIAL; ZZ; STATE_1; NOP",
         "STATE_1;  *; STATE_1; NOP",
-        "STATE_END;  *; STATE_END; HALT",
     ]);
 });
 
@@ -224,7 +223,6 @@ test("transpileAPGL loop", () => {
     assertEquals(transpileAPGL(expr), [
         "INITIAL; ZZ; STATE_1; NOP",
         "STATE_1;  *; STATE_1; INC U0, NOP",
-        "STATE_END;  *; STATE_END; HALT",
     ]);
 });
 
@@ -238,8 +236,7 @@ test("transpileAPGL loop break", () => {
 
     assertEquals(transpileAPGL(expr), [
         "INITIAL; ZZ; STATE_1; NOP",
-        "STATE_1;  *; STATE_2; INC U0, NOP",
-        "STATE_2;  *; STATE_END; NOP",
+        "STATE_1;  *; STATE_END; INC U0, NOP",
         "STATE_END;  *; STATE_END; HALT",
     ]);
 });
@@ -256,9 +253,7 @@ test("transpileAPGL loop 2 break 1", () => {
 
     assertEquals(transpileAPGL(expr), [
         "INITIAL; ZZ; STATE_1; NOP",
-        "STATE_1;  *; STATE_2; INC U0, NOP",
-        "STATE_2;  *; STATE_1; NOP",
-        "STATE_END;  *; STATE_END; HALT",
+        "STATE_1;  *; STATE_1; INC U0, NOP",
     ]);
 });
 
@@ -274,8 +269,7 @@ test("transpileAPGL loop 2 break 2", () => {
 
     assertEquals(transpileAPGL(expr), [
         "INITIAL; ZZ; STATE_1; NOP",
-        "STATE_1;  *; STATE_2; INC U0, NOP",
-        "STATE_2;  *; STATE_END; NOP",
+        "STATE_1;  *; STATE_END; INC U0, NOP",
         "STATE_END;  *; STATE_END; HALT",
     ]);
 });
@@ -355,9 +349,8 @@ test("transpileAPGL while z 2", () => {
     assertEquals(transpileAPGL(expr), [
         "INITIAL; ZZ; STATE_1; NOP",
         "STATE_1;  *; STATE_2; TDEC U0",
-        "STATE_2;  Z; STATE_3_WHILE_BODY; NOP",
+        "STATE_2;  Z; STATE_4; TDEC U1",
         "STATE_2; NZ; STATE_END; NOP",
-        "STATE_3_WHILE_BODY;  *; STATE_4; TDEC U1",
         "STATE_4;  *; STATE_1; TDEC U2",
         "STATE_END;  *; STATE_END; HALT",
     ]);
@@ -377,12 +370,11 @@ test("transpileAPGL if while", () => {
     assertEquals(transpileAPGL(expr), [
         "INITIAL; ZZ; STATE_1; NOP",
         "STATE_1;  *; STATE_2; TDEC U1",
-        "STATE_2;  Z; STATE_3; NOP",
+        "STATE_2;  Z; STATE_4; TDEC U0",
         "STATE_2; NZ; STATE_END; NOP",
         "STATE_3;  *; STATE_4; TDEC U0",
-        "STATE_4;  Z; STATE_5_WHILE_BODY; NOP",
+        "STATE_4;  Z; STATE_3; TDEC U2",
         "STATE_4; NZ; STATE_END; NOP",
-        "STATE_5_WHILE_BODY;  *; STATE_3; TDEC U2",
         "STATE_END;  *; STATE_END; HALT",
     ]);
 });
@@ -401,9 +393,8 @@ test("transpileAPGL if while empty", () => {
     assertEquals(transpileAPGL(expr), [
         "INITIAL; ZZ; STATE_1; NOP",
         "STATE_1;  *; STATE_2; TDEC U1",
-        "STATE_2;  Z; STATE_3; NOP",
+        "STATE_2;  Z; STATE_4; TDEC U0",
         "STATE_2; NZ; STATE_END; NOP",
-        "STATE_3;  *; STATE_4; TDEC U0",
         "STATE_4;  Z; STATE_4; TDEC U0",
         "STATE_4; NZ; STATE_END; NOP",
         "STATE_END;  *; STATE_END; HALT",
@@ -434,9 +425,8 @@ test("transpileAPGL while", () => {
     assertEquals(transpileAPGL(expr), [
         "INITIAL; ZZ; STATE_1; NOP",
         "STATE_1;  *; STATE_2; TDEC U0",
-        "STATE_2;  Z; STATE_3_WHILE_BODY; NOP",
+        "STATE_2;  Z; STATE_1; TDEC U2",
         "STATE_2; NZ; STATE_END; NOP",
-        "STATE_3_WHILE_BODY;  *; STATE_1; TDEC U2",
         "STATE_END;  *; STATE_END; HALT",
     ]);
 });
@@ -455,9 +445,8 @@ test("transpileAPGL while multiple return in cond", () => {
         "INITIAL; ZZ; STATE_1; NOP",
         "STATE_1;  *; STATE_3; TDEC U0",
         "STATE_3;  *; STATE_2; TDEC U1",
-        "STATE_2;  Z; STATE_4_WHILE_BODY; NOP",
+        "STATE_2;  Z; STATE_1; TDEC U2",
         "STATE_2; NZ; STATE_END; NOP",
-        "STATE_4_WHILE_BODY;  *; STATE_1; TDEC U2",
         "STATE_END;  *; STATE_END; HALT",
     ]);
 });
@@ -493,8 +482,7 @@ test("transpileAPGL while body no merge", () => {
         "INITIAL; ZZ; STATE_1; NOP",
         "STATE_1;  *; STATE_2; TDEC U0",
         "STATE_2;  Z; STATE_END; NOP",
-        "STATE_2; NZ; STATE_3_WHILE_BODY; NOP",
-        "STATE_3_WHILE_BODY;  *; STATE_1; INC U0, NOP",
+        "STATE_2; NZ; STATE_1; INC U0, NOP",
         "STATE_END;  *; STATE_END; HALT",
     ]);
 });
@@ -513,9 +501,8 @@ test("transpileAPGL while body 2", () => {
         "INITIAL; ZZ; STATE_1; NOP",
         "STATE_1;  *; STATE_2; TDEC U0",
         "STATE_2;  Z; STATE_END; NOP",
-        "STATE_2; NZ; STATE_3_WHILE_BODY; NOP",
-        "STATE_3_WHILE_BODY;  *; STATE_4; OUTPUT 1, NOP",
-        "STATE_4;  *; STATE_1; OUTPUT 2, NOP",
+        "STATE_2; NZ; STATE_4; OUTPUT 1, NOP",
+        "STATE_4;  *; STATE_2; OUTPUT 2, TDEC U0",
         "STATE_END;  *; STATE_END; HALT",
     ]);
 });

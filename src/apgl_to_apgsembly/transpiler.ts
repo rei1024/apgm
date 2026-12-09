@@ -11,6 +11,10 @@ import {
     WhileAPGLExpr,
 } from "../apgl/ast/mod.ts";
 import { ErrorWithSpan } from "../apgm/ast/core.ts";
+import { Action, HaltOutAction, parseAction } from "../deps.ts";
+import { optimizeAPGsemblyLines } from "./peephole.ts";
+
+export const INITIAL_STATE = "INITIAL";
 
 export interface TranspilerOptions {
     prefix?: string;
@@ -57,12 +61,46 @@ function formatLineInner(inner: LineInner): string {
 }
 
 export class Line {
+    /**
+     * Lazily cached parsed actions for peephole optimization.
+     * `undefined` = not yet parsed, `null` = contains HALT/HALT_OUT or invalid action.
+     */
+    #parsedActions: readonly Action[] | null | undefined = undefined;
+
     constructor(
         readonly inner: LineInner,
+        parsedActions?: readonly Action[],
     ) {
         if (this.inner.actions.length === 0) {
             throw Error("actions must be nonempty");
         }
+        if (parsedActions !== undefined) {
+            this.#parsedActions = parsedActions;
+        }
+    }
+
+    /**
+     * Returns cached parsed Action objects, or `null` if any action is HALT/HALT_OUT or invalid.
+     */
+    getParsedActions(): readonly Action[] | null {
+        if (this.#parsedActions !== undefined) {
+            return this.#parsedActions;
+        }
+        const parsed: Action[] = [];
+        for (const actionStr of this.inner.actions) {
+            if (actionStr === "HALT" || actionStr === "HALT_OUT") {
+                this.#parsedActions = null;
+                return null;
+            }
+            const action = parseAction(actionStr);
+            if (action === undefined || action instanceof HaltOutAction) {
+                this.#parsedActions = null;
+                return null;
+            }
+            parsed.push(action);
+        }
+        this.#parsedActions = parsed;
+        return parsed;
     }
 }
 
@@ -96,9 +134,8 @@ export class Transpiler {
     }
 
     transpile(expr: APGLExpr): string[] {
-        const initialState = "INITIAL";
         const secondState = this.#getFreshName();
-        const initial = this.#createTransition(initialState, secondState, "ZZ");
+        const initial = this.#createTransition(INITIAL_STATE, secondState, "ZZ");
 
         const endState = this.#prefix + "END";
 
@@ -114,9 +151,12 @@ export class Transpiler {
             actions: ["HALT"],
         });
 
-        return [initial, ...body, end].map((line) =>
-            formatLineInner(line.inner)
-        );
+        const rawLines = [initial, ...body, end];
+        const finalLines = this.#optimize
+            ? optimizeAPGsemblyLines(rawLines)
+            : rawLines;
+
+        return finalLines.map((line) => formatLineInner(line.inner));
     }
 
     #transpileExpr(ctx: Context, expr: APGLExpr): Line[] {
