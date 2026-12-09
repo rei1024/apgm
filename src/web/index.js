@@ -61,8 +61,23 @@ export function showError(e) {
     }
 }
 
+/** @type {string | undefined} */
+let lastErrorSpanKey = undefined;
+
+/**
+ * @param {Error & { apgmSpan?: import('../apgm/ast/core.ts').APGMSourceSpan }} e
+ */
+const getErrorSpanKey = (e) => {
+    if (!e.apgmSpan) {
+        return "";
+    }
+    const { start, end } = e.apgmSpan;
+    return `${start.line}:${start.column}-${end.line}:${end.column}`;
+};
+
 const resetError = () => {
     editor.setMarker(undefined);
+    lastErrorSpanKey = undefined;
     $output.classList.remove("is-invalid");
     $apgmInput.style.borderColor = "";
     $output.style.borderColor = "";
@@ -71,8 +86,6 @@ const resetError = () => {
 
 const compile = (withReaction = true) => {
     const input = editor.getValue();
-    $output.value = "";
-    resetError();
     try {
         /**
          * @type {import('../integration/mod.ts').IntegrationOptions}
@@ -88,6 +101,14 @@ const compile = (withReaction = true) => {
          * @type {string}
          */
         const result = formatAPGsembly(integration(input, options).join("\n"));
+        if (
+            !withReaction &&
+            !$output.classList.contains("is-invalid") &&
+            $output.value === result
+        ) {
+            return;
+        }
+        resetError();
         $output.value = result;
         $download.disabled = false;
         $copy.disabled = false;
@@ -103,7 +124,20 @@ const compile = (withReaction = true) => {
         }, 500);
     } catch (err) {
         const e = err instanceof Error ? err : new Error("unknown error");
-
+        const spanKey = getErrorSpanKey(e);
+        if (
+            !withReaction &&
+            $output.classList.contains("is-invalid") &&
+            $output.value === e.message
+        ) {
+            if (lastErrorSpanKey !== spanKey) {
+                editor.setMarker(undefined);
+                showError(e);
+                lastErrorSpanKey = spanKey;
+            }
+            return;
+        }
+        resetError();
         $output.value = e.message;
         $output.classList.add("is-invalid");
         $download.disabled = true;
@@ -113,6 +147,7 @@ const compile = (withReaction = true) => {
             $apgmInput.style.borderWidth = "2px";
         }
         showError(e);
+        lastErrorSpanKey = spanKey;
     }
 };
 
